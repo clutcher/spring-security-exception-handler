@@ -231,3 +231,5 @@ The library is designed for extensibility through several extension points:
 - **Custom Response Writers** - Create specialized response formats (XML, custom JSON structures, etc.)
 - **Handler Composition** - Combine multiple handlers with different priorities and URL patterns
 - **Integration Points** - Leverage Spring Boot's conditional configuration to adapt to different application contexts
+
+Maintained by [Igor Zarvanskyi](https://clutcher.dev), author of [Laminar Software Design](https://clutcher.dev/book/laminar-software-design/).
