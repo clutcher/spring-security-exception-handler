@@ -11,7 +11,7 @@ extra["springBootVersion"] = "4.2.0"
 
 allprojects {
     group = "dev.clutcher.spring-security"
-    version = "2.0.0"
+    version = "2.1.0"
 }
 
 subprojects {
