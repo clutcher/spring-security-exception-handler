@@ -221,6 +221,8 @@ dev:
           order: 0
 ```
 
+A property you leave out keeps the built-in value of that handler, so setting only `urls` keeps the handler enabled and keeps its order.
+
 Each handler configuration supports:
 - **enabled** - Boolean flag to enable/disable the handler
 - **urls** - List of URL patterns using Ant-style matching

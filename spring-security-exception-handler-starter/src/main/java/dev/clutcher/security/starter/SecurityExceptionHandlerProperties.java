@@ -18,7 +18,7 @@ public class SecurityExceptionHandlerProperties {
     public void setHandlers(Map<String, HandlerConfig> handlers) {
         Map<String, HandlerConfig> mergedHandlers = createDefaultHandlers();
         if (handlers != null) {
-            mergedHandlers.putAll(handlers);
+            handlers.forEach((handlerName, configuredHandler) -> mergedHandlers.merge(handlerName, configuredHandler, HandlerConfig::mergeOverrides));
         }
         this.handlers = mergedHandlers;
     }
@@ -44,12 +44,14 @@ public class SecurityExceptionHandlerProperties {
     }
 
     public static class HandlerConfig {
-        private boolean enabled = false;
-        private List<String> urls = List.of();
-        private int order = 100;
+        private static final int UNSET_ORDER = 100;
+
+        private Boolean enabled;
+        private List<String> urls;
+        private Integer order;
 
         public boolean isEnabled() {
-            return enabled;
+            return Boolean.TRUE.equals(enabled);
         }
 
         public void setEnabled(boolean enabled) {
@@ -57,7 +59,7 @@ public class SecurityExceptionHandlerProperties {
         }
 
         public List<String> getUrls() {
-            return urls;
+            return urls == null ? List.of() : urls;
         }
 
         public void setUrls(List<String> urls) {
@@ -65,11 +67,19 @@ public class SecurityExceptionHandlerProperties {
         }
 
         public int getOrder() {
-            return order;
+            return order == null ? UNSET_ORDER : order;
         }
 
         public void setOrder(int order) {
             this.order = order;
+        }
+
+        private HandlerConfig mergeOverrides(HandlerConfig configuredHandler) {
+            HandlerConfig mergedHandler = new HandlerConfig();
+            mergedHandler.enabled = configuredHandler.enabled == null ? enabled : configuredHandler.enabled;
+            mergedHandler.urls = configuredHandler.urls == null ? urls : configuredHandler.urls;
+            mergedHandler.order = configuredHandler.order == null ? order : configuredHandler.order;
+            return mergedHandler;
         }
     }
 }
