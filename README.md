@@ -86,30 +86,22 @@ If you need more control over the filter configuration or prefer explicit setup,
 @EnableWebSecurity
 public class SecurityConfig {
 
-    @Autowired
-    private List<SpringSecurityExceptionHandler> exceptionHandlers;
-
     @Bean
-    public SpringSecurityExceptionFilter springSecurityExceptionFilter() {
-        return new SpringSecurityExceptionFilter(exceptionHandlers);
-    }
-
-    @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http, 
-                                         SpringSecurityExceptionFilter exceptionFilter) throws Exception {
+    public SecurityFilterChain filterChain(HttpSecurity http,
+                                         List<SpringSecurityExceptionHandler> exceptionHandlers) throws Exception {
         return http
             .authorizeHttpRequests(authorize -> authorize
                 .requestMatchers("/public/**").permitAll()
                 .anyRequest().authenticated()
             )
-            .addFilterAfter(exceptionFilter, ExceptionTranslationFilter.class)
+            .addFilterAfter(new SpringSecurityExceptionFilter(exceptionHandlers), ExceptionTranslationFilter.class)
             .formLogin(withDefaults())
             .build();
     }
 }
 ```
 
-This approach gives you full control over when and how the filter is added to the security filter chain.
+This approach gives you full control over when and how the filter is added to the security filter chain. Create the filter inside the chain as shown, not as a `@Bean`: Spring Boot registers every `Filter` bean as a servlet filter as well, so it would also run outside the security chain.
 
 #### Property-Based Configuration
 
