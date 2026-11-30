@@ -9,38 +9,29 @@ import java.util.Map;
 @ConfigurationProperties(prefix = "dev.clutcher.security")
 public class SecurityExceptionHandlerProperties {
 
-    private Map<String, HandlerConfig> handlers = createDefaultHandlers();
+    private static final int DEFAULT_HANDLER_ORDER = 100;
+    private static final int GRAPHQL_HANDLER_ORDER = 0;
+
+    private Map<String, HandlerConfig> handlers = createBuiltInHandlersByNameMap();
 
     public Map<String, HandlerConfig> getHandlers() {
         return handlers;
     }
 
     public void setHandlers(Map<String, HandlerConfig> handlers) {
-        Map<String, HandlerConfig> mergedHandlers = createDefaultHandlers();
+        Map<String, HandlerConfig> mergedHandlersByNameMap = createBuiltInHandlersByNameMap();
         if (handlers != null) {
-            handlers.forEach((handlerName, configuredHandler) -> mergedHandlers.merge(handlerName, configuredHandler, HandlerConfig::mergeOverrides));
+            handlers.forEach((handlerName, configuredHandler) -> mergedHandlersByNameMap.merge(handlerName, configuredHandler, HandlerConfig::mergeOverrides));
         }
-        this.handlers = mergedHandlers;
+
+        this.handlers = mergedHandlersByNameMap;
     }
 
-    private Map<String, HandlerConfig> createDefaultHandlers() {
-        Map<String, HandlerConfig> defaults = new HashMap<>();
-        
-        //Default handler
-        HandlerConfig defaultHandler = new HandlerConfig();
-        defaultHandler.setEnabled(true);
-        defaultHandler.setUrls(List.of("/**"));
-        defaultHandler.setOrder(100);
-        defaults.put("default", defaultHandler);
-        
-        //GraphQL handler
-        HandlerConfig graphqlHandler = new HandlerConfig();
-        graphqlHandler.setEnabled(true);
-        graphqlHandler.setUrls(List.of("/graphql"));
-        graphqlHandler.setOrder(0);
-        defaults.put("graphql", graphqlHandler);
-        
-        return defaults;
+    private Map<String, HandlerConfig> createBuiltInHandlersByNameMap() {
+        Map<String, HandlerConfig> builtInHandlersByNameMap = new HashMap<>();
+        builtInHandlersByNameMap.put("default", HandlerConfig.createEnabled(List.of("/**"), DEFAULT_HANDLER_ORDER));
+        builtInHandlersByNameMap.put("graphql", HandlerConfig.createEnabled(List.of("/graphql"), GRAPHQL_HANDLER_ORDER));
+        return builtInHandlersByNameMap;
     }
 
     public static class HandlerConfig {
@@ -72,6 +63,14 @@ public class SecurityExceptionHandlerProperties {
 
         public void setOrder(int order) {
             this.order = order;
+        }
+
+        private static HandlerConfig createEnabled(List<String> urls, int order) {
+            HandlerConfig enabledHandler = new HandlerConfig();
+            enabledHandler.enabled = true;
+            enabledHandler.urls = urls;
+            enabledHandler.order = order;
+            return enabledHandler;
         }
 
         private HandlerConfig mergeOverrides(HandlerConfig configuredHandler) {
