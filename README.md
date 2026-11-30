@@ -9,6 +9,7 @@ A flexible library for handling Spring Security exceptions with customizable res
 1. [Overview](#overview)
 2. [Project Structure](#project-structure)
 3. [Getting Started](#getting-started)
+    - [Requirements](#requirements)
     - [Installation](#installation)
     - [Basic Usage](#basic-usage)
 4. [Implementation Details](#implementation-details)
@@ -30,7 +31,7 @@ For example, in a microservice GraphQL federation environment, there is more val
 - Built-in support for REST and GraphQL response formats
 - Flexible builder API for creating custom exception handlers
 - Spring Boot auto-configuration with sensible defaults
-- Fully customizable through application properties
+- Built-in REST and GraphQL handlers configurable through application properties
 
 ---
 
@@ -44,6 +45,11 @@ This project consists of two main libraries:
 ---
 
 ## Getting Started
+
+### Requirements
+
+- Java 17 or later
+- Spring Boot 4 with Spring Security 7, in a servlet web application (built against Spring Boot 4.2.0 and Spring Security 7.2.0)
 
 ### Installation
 
@@ -65,15 +71,15 @@ implementation("dev.clutcher.spring-security:spring-security-exception-handler-s
 
 ### Basic Usage
 
-The library provides auto-configuration that automatically sets up default exception handlers for both REST and GraphQL endpoints. Simply add the starter dependency to your project and the library will automatically inject a preconfigured instance of `SpringSecurityExceptionFilterConfigurer` through Spring Boot's auto-configuration mechanism.
+The library provides auto-configuration that automatically sets up default exception handlers for both REST and GraphQL endpoints. Simply add the starter dependency to your project and the library will automatically add `SpringSecurityExceptionFilter` to every `HttpSecurity` that Spring Security builds.
 
-The auto-configuration is enabled through `spring.factories` and `SpringSecurityExceptionHandlerAutoConfiguration`, which automatically registers the necessary components without requiring any manual configuration.
+`SpringSecurityExceptionHandlerAutoConfiguration`, registered in `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`, creates the handler beans. `SpringSecurityExceptionFilterConfigurer`, registered in `META-INF/spring.factories` as an `AbstractHttpConfigurer`, is applied by Spring Security to each `HttpSecurity` and adds the filter right after `ExceptionTranslationFilter`, where it catches the exceptions of the authorization filters before `ExceptionTranslationFilter` does.
 
 That's it! The library will automatically handle Spring Security exceptions with sensible defaults - no additional configuration required.
 
 #### Manual Filter Configuration
 
-If you need more control over the filter configuration or prefer explicit setup, you can manually create and configure the `SpringSecurityExceptionFilter` bean:
+If you need more control over the filter configuration or prefer explicit setup, depend on the core library `dev.clutcher.spring-security:spring-security-exception-handler` instead of the starter, because the starter already adds the filter, and create and configure the `SpringSecurityExceptionFilter` bean yourself:
 
 ```java
 @Configuration
@@ -96,7 +102,7 @@ public class SecurityConfig {
                 .requestMatchers("/public/**").permitAll()
                 .anyRequest().authenticated()
             )
-            .addFilterBefore(exceptionFilter, ExceptionTranslationFilter.class)
+            .addFilterAfter(exceptionFilter, ExceptionTranslationFilter.class)
             .formLogin(withDefaults())
             .build();
     }
@@ -107,7 +113,7 @@ This approach gives you full control over when and how the filter is added to th
 
 #### Property-Based Configuration
 
-Configure exception handlers through application properties:
+Configure the 2 built-in handlers, `default` and `graphql`, through application properties. These are their default values:
 
 ```yaml
 dev:
@@ -122,11 +128,9 @@ dev:
           enabled: true
           urls: ["/graphql"]
           order: 0
-        custom:
-          enabled: true
-          urls: ["/api/v2/**"]
-          order: 50
 ```
+
+The auto-configuration reads only the `default` and `graphql` keys; a handler for other URLs is a bean, as shown in the next section.
 
 #### Custom Exception Handler
 
@@ -185,19 +189,18 @@ The exception handling process follows this sequence:
 
 1. Spring Security's authentication or authorization mechanisms throw an `AuthenticationException` or `AccessDeniedException`
 2. `SpringSecurityExceptionFilter` intercepts the exception before it reaches Spring Security's default `ExceptionTranslationFilter`
-3. The filter iterates through all registered `SpringSecurityExceptionHandler` beans in priority order (based on the `getOrder()` method)
+3. The filter iterates through the `SpringSecurityExceptionHandler` beans in the order Spring injects them, which follows their `getOrder()` value
 4. The first handler that returns `true` from its `canHandle(HttpServletRequest)` method processes the exception
 5. The selected handler writes a custom response to the `HttpServletResponse` using its configured response writer
 6. If no handler can process the request, the exception continues to Spring Security's default behavior
 
 ### Auto-Configuration
 
-The Spring Boot starter provides auto-configuration through `SpringSecurityExceptionHandlerAutoConfiguration`, which:
+The Spring Boot starter adds the filter to Spring Security's filter chain through `SpringSecurityExceptionFilterConfigurer` and provides auto-configuration through `SpringSecurityExceptionHandlerAutoConfiguration`, which:
 
 - Registers default exception handlers for common scenarios (REST APIs, GraphQL endpoints)
 - Configures handlers based on application properties under the `dev.clutcher.security` namespace
-- Uses conditional beans to avoid conflicts with custom handler configurations
-- Integrates seamlessly with Spring Security's filter chain through `SpringSecurityExceptionFilterConfigurer`
+- Skips a built-in handler when a bean named `defaultSecurityExceptionHandler` or `graphqlSecurityExceptionHandler` already exists, so you can replace either one with your own bean
 
 ### Property-Based Configuration
 
